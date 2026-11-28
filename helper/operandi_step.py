@@ -124,6 +124,12 @@ def apply_options(settings: Dict[str, object], path: Optional[str]) -> Dict[str,
             settings["instances"] = bool(value)
         elif key == "dedup_tolerance":
             settings["dedup_tolerance"] = float(value) * 1000.0
+        elif key == "include":
+            # The parts picked in the Import dialog's tree, by the ids
+            # `structure` gave them; absent means every part.
+            if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
+                raise HelperError("include must be a list of part ids")
+            settings["include"] = list(value)
         else:
             raise HelperError("Unknown import option %r" % key)
     for key in ("tolerance_mm", "angle_deg", "dedup_tolerance"):
@@ -283,6 +289,116 @@ def mesh_all(tasks: List[Dict], jobs: int) -> Dict[int, tuple]:
     return results
 
 
+# ------------------------------------------------------------------ structure
+
+def part_id(inst: Dict) -> str:
+    """A placed part's id in the structure tree and in `include`: its
+    occurrence path (or product definition) and solid number. It depends
+    only on the file, not on the settings, so the same file gives the same
+    ids in `structure` and in `import`."""
+    occ = inst.get("occ") or "pd%s" % inst.get("pd")
+    solid = inst.get("solid")
+    return "%s#%s" % (occ, 0 if solid is None else solid)
+
+
+def parent_of(inst: Dict, assemblies: Dict) -> Optional[str]:
+    """The assembly key a placed part sits in (None: the top)."""
+    occ = inst.get("occ")
+    parent = occ.rsplit("/", 1)[0] if occ and "/" in occ else None
+    return parent if parent in assemblies else None
+
+
+def structure_nodes(man, root_name: str) -> Dict:
+    """The assembly tree as kit structure JSON (docs/KITS.md, "Choosing
+    parts"): one node per assembly and per placed part, depth first in the
+    file's order, each with its parent's id."""
+    asm = {a["key"]: a for a in man.assemblies}
+    protos = {p["index"]: p for p in man.prototypes}
+    copies: Dict[int, int] = {}
+    for inst in man.instances:
+        copies[inst["prototype"]] = copies.get(inst["prototype"], 0) + 1
+    children: Dict[Optional[str], List] = {}
+    for a in man.assemblies:
+        children.setdefault(a.get("parent") if a.get("parent") in asm else None,
+                            []).append(("asm", a))
+    for inst in man.instances:
+        children.setdefault(parent_of(inst, asm), []).append(("part", inst))
+    nodes: List[Dict] = []
+
+    def walk(parent: Optional[str]) -> None:
+        for kind, rec in children.get(parent, []):
+            if kind == "asm":
+                nodes.append({"id": "a:" + rec["key"], "parent": None if parent is None
+                              else "a:" + parent, "name": rec.get("name") or "Assembly",
+                              "kind": "assembly"})
+                walk(rec["key"])
+                continue
+            proto = protos.get(rec["prototype"], {})
+            nodes.append({"id": part_id(rec),
+                          "parent": None if parent is None else "a:" + parent,
+                          "name": rec.get("name") or proto.get("name") or "Part",
+                          "kind": "part", "prototype": rec["prototype"],
+                          "copies": copies.get(rec["prototype"], 1),
+                          "faces": int(proto.get("faces") or 0)})
+    walk(None)
+    return {"version": 1, "name": root_name,
+            "parts": sum(1 for n in nodes if n["kind"] == "part"), "nodes": nodes}
+
+
+def structure(input_path: str, output_path: str, settings: Dict[str, object]) -> Dict:
+    """`structure <in> <out.json>`: the tree only, from the text pass and
+    the repeated-part search; nothing is meshed."""
+    from step0 import guard
+    from step0.pipeline import analyse
+    import json
+
+    if not os.path.isfile(input_path):
+        raise HelperError("No such file: %s" % input_path)
+    t0 = time.perf_counter()
+    progress(0.05, "Reading the assembly")
+    try:
+        res = analyse(input_path,
+                      tol_spectrum=float(settings["dedup_tolerance"]),
+                      tol_confirm=float(settings["dedup_tolerance"]),
+                      proto_frame=str(settings["proto_frame"]),
+                      split_solids=bool(settings["split_solids"]),
+                      memory_guard=True, reserve_gb=float(settings["reserve_gb"]),
+                      verbose=False)
+    except guard.MemoryGuardError as exc:
+        raise HelperError(str(exc).splitlines()[0])
+    except Exception as exc:
+        raise HelperError("The STEP file can't be read: %s: %s"
+                          % (type(exc).__name__, exc))
+    res.sf.close()
+    tree = structure_nodes(res.manifest, Path(input_path).stem)
+    if not tree["parts"]:
+        raise HelperError("The STEP file holds no solid geometry")
+    Path(output_path).write_text(json.dumps(tree, ensure_ascii=False), encoding="utf-8")
+    progress(1.0, "Done")
+    return {"notes": ["%d parts in %d assemblies"
+                      % (tree["parts"], len(tree["nodes"]) - tree["parts"])],
+            "timings": {"total": time.perf_counter() - t0}}
+
+
+def apply_include(man, include: Optional[List[str]]) -> int:
+    """Leaves out every placed part whose id isn't in `include`, and every
+    unique part no placed part uses any more (so it isn't meshed). Returns
+    how many placed parts are left."""
+    if include is None:
+        return len(man.instances)
+    wanted = set(include)
+    used = set()
+    for inst in man.instances:
+        if part_id(inst) not in wanted:
+            inst["include"] = False
+        if inst.get("include", True):
+            used.add(inst["prototype"])
+    for proto in man.prototypes:
+        if proto["index"] not in used:
+            proto["include"] = False
+    return sum(1 for i in man.instances if i.get("include", True))
+
+
 # ------------------------------------------------------------------ pipeline
 
 def run(input_path: str, output_path: str, settings: Dict[str, object]) -> Dict:
@@ -322,6 +438,9 @@ def run(input_path: str, output_path: str, settings: Dict[str, object]) -> Dict:
     man = res.manifest
     if not man.prototypes:
         raise HelperError("The STEP file holds no solid geometry")
+    if apply_include(man, settings.get("include")) == 0:
+        res.sf.close()
+        raise HelperError("No parts are chosen")
 
     t1 = time.perf_counter()
     if settings["structure_only"]:
@@ -398,8 +517,9 @@ def run(input_path: str, output_path: str, settings: Dict[str, object]) -> Dict:
 
 
 def main(argv: List[str]) -> int:
-    if len(argv) != 4 or argv[1] != "import":
-        print("usage: step-helper import <input.step> <output.usda>", file=sys.stderr)
+    if len(argv) != 4 or argv[1] not in ("import", "structure"):
+        print("usage: step-helper import <input.step> <output.usda>\n"
+              "       step-helper structure <input.step> <output.json>", file=sys.stderr)
         return 2
     protocol = os.environ.get("OPERANDI_KIT_PROTOCOL")
     if protocol != PROTOCOL:
@@ -409,7 +529,7 @@ def main(argv: List[str]) -> int:
     try:
         settings = apply_options(load_settings(os.environ.get("OPERANDI_KIT_DIR")),
                                  os.environ.get("OPERANDI_KIT_OPTIONS"))
-        result = run(argv[2], argv[3], settings)
+        result = (structure if argv[1] == "structure" else run)(argv[2], argv[3], settings)
     except HelperError as exc:
         print(str(exc), file=sys.stderr)
         return 1

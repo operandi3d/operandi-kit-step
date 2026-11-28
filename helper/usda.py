@@ -215,6 +215,15 @@ def write_stage(path: str, manifest, meshes: Dict[int, Dict], root_name: str,
         if parent not in asm:
             parent = None
         children.setdefault(parent, []).append(("inst", n))
+    # An assembly with no part left in it (all left out by `include`) is
+    # left out too, so no empty groups come in.
+    full: Dict[str, bool] = {}
+
+    def has_parts(key: str) -> bool:
+        if key not in full:
+            full[key] = any(kind == "inst" or has_parts(ref)
+                            for kind, ref in children.get(key, []))
+        return full[key]
 
     # Materials, one per colour.
     colours: Dict[Tuple[float, float, float], str] = {}
@@ -257,6 +266,8 @@ def write_stage(path: str, manifest, meshes: Dict[int, Dict], root_name: str,
     def emit(parent_key: Optional[str], parent_path: str, parent_world: np.ndarray):
         for kind, ref in children.get(parent_key, []):
             if kind == "asm":
+                if not has_parts(ref):
+                    continue
                 a = asm[ref]
                 nm = names.take(parent_path, a.get("name"), "assembly")
                 local = np.linalg.inv(parent_world) @ world[ref]

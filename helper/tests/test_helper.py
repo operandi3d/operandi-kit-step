@@ -256,6 +256,85 @@ class Options(Case):
         self.assertTrue(any("of 3 parts" in s[2] for s in steps), steps)
 
 
+class Structure(Case):
+    """`structure` and the `include` option (docs/KITS.md, "Choosing parts")."""
+
+    def tree(self, step):
+        import json
+        out = self.dir / "tree.json"
+        r = self.run_helper("structure", str(step), str(out))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return json.loads(out.read_text(encoding="utf-8"))
+
+    def test_structure_lists_assemblies_and_parts_without_meshing(self):
+        step = fixtures.write_assembly(self.dir)
+        tree = self.tree(step)
+        self.assertEqual(tree["version"], 1)
+        parts = [n for n in tree["nodes"] if n["kind"] == "part"]
+        self.assertEqual(tree["parts"], len(parts))
+        self.assertEqual(len(parts), 6)
+        ids = [n["id"] for n in tree["nodes"]]
+        self.assertEqual(len(ids), len(set(ids)), "ids are unique")
+        known = set(ids)
+        for n in tree["nodes"]:
+            self.assertTrue(n["parent"] is None or n["parent"] in known, n)
+        brackets = [n for n in parts if n["name"].startswith("Bracket")]
+        self.assertEqual(len(brackets), 3)
+        self.assertTrue(all(n["copies"] == 3 for n in brackets))
+        legs = [n for n in tree["nodes"] if n["kind"] == "assembly"
+                and n["name"].startswith("Leg")]
+        self.assertEqual(len(legs), 2)
+        self.assertFalse(list(self.dir.glob("*.usda")))
+
+    def test_structure_ids_match_the_import(self):
+        step = fixtures.write_assembly(self.dir)
+        first = self.tree(step)
+        # A looser repeat tolerance must not change the ids.
+        loose = dict(operandi_step.DEFAULTS, dedup_tolerance=0.5)
+        out = self.dir / "loose.json"
+        operandi_step.structure(str(step), str(out), loose)
+        import json
+        second = json.loads(out.read_text(encoding="utf-8"))
+        self.assertEqual([n["id"] for n in first["nodes"]],
+                         [n["id"] for n in second["nodes"]])
+
+    def test_include_meshes_only_the_chosen_parts(self):
+        step = fixtures.write_assembly(self.dir)
+        tree = self.tree(step)
+        legs = {n["id"] for n in tree["nodes"]
+                if n["kind"] == "assembly" and n["name"].startswith("Leg")}
+        keep = [n["id"] for n in tree["nodes"] if n["kind"] == "part"
+                and (n["name"].startswith("Bracket") or n["name"].startswith("Post"))]
+        settings = dict(operandi_step.DEFAULTS, include=keep[:2])
+        out = self.dir / "some.usda"
+        result = operandi_step.run(str(step), str(out), settings)
+        prims = parse_stage(out.read_text(encoding="utf-8"))
+        self.assertEqual(len(parts_of(prims)), 2)
+        # Unchosen unique parts aren't meshed; empty assemblies stay out.
+        self.assertEqual(len(result["meshes"]), len({n["prototype"] for n in tree["nodes"]
+                                                     if n["id"] in keep[:2]}))
+        self.assertFalse([p for p in prims if "/Leg" in p], legs)
+
+    def test_include_reaches_the_helper_as_an_option(self):
+        s = self.options_file({"include": ["a#0", "b#1"]})
+        self.assertEqual(s["include"], ["a#0", "b#1"])
+        with self.assertRaises(operandi_step.HelperError):
+            self.options_file({"include": "a#0"})
+
+    def test_nothing_chosen_is_an_error(self):
+        step = fixtures.write_assembly(self.dir)
+        settings = dict(operandi_step.DEFAULTS, include=[])
+        with self.assertRaises(operandi_step.HelperError) as cm:
+            operandi_step.run(str(step), str(self.dir / "none.usda"), settings)
+        self.assertIn("No parts", str(cm.exception))
+
+    def options_file(self, values):
+        import json
+        path = self.dir / "options.json"
+        path.write_text(json.dumps(values), encoding="utf-8")
+        return operandi_step.apply_options(operandi_step.DEFAULTS, str(path))
+
+
 class Protocol(Case):
     def test_an_unknown_protocol_is_refused(self):
         r = self.run_helper("import", "a.step", "a.usda", protocol="2")
