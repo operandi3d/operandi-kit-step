@@ -18,6 +18,9 @@ label = "STEP files"
 extensions = ["step", "stp"]
 output = "usda"
 timeout_seconds = 3600
+# The helper answers `structure`: File > Import shows the assembly in the
+# Import Structure panel to pick parts (docs/KITS.md, "Choosing parts").
+structure = true
 
 # build-kit.sh puts this machine's helper (and its Python) there; a kit
 # zip carries only its own platform's.
