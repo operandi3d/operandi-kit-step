@@ -1,0 +1,40 @@
+# Settings of the STEP import kit. Every line is optional: a setting left
+# out (or this whole file) takes qk_cad's default, shown here. Edit the
+# copy in Operandi's Kits folder (operandi.kit.openFolder), then import
+# again; no restart needed.
+#
+# The Import dialog's options (content, tolerance, angle, SubD, instances,
+# repeat tolerance) win over the same settings here: Operandi keeps their
+# last values itself. This file holds the rest.
+
+# Meshing (lod0). Chord deviation in millimetres, and the largest angle
+# between neighbouring normals in degrees (small roundings).
+# tolerance_mm = 0.05
+# angle_deg = 11.5
+
+# true: a Catmull-Clark cage whose limit surface lies on the CAD surface,
+# with creases (weight 100 %) on the hard edges. false: polygons as below.
+# subd = false
+# polys = "triangles"        # triangles, quads or ngons (subd off)
+
+# Repeated parts: two parts count as one when they differ by at most this
+# much (mm) after moving and turning. Each set becomes one mesh and
+# Mesh Instances.
+# dedup_tolerance = 0.05
+
+# Where each unique part's pivot sits: "assembly" (its most common upright
+# placement), "cad" (as modelled, centred) or "principal" (principal axes).
+# proto_frame = "assembly"
+# split_solids = false       # one part per solid of a multi-body product
+
+# SubD details: "crease" (sharp edges), "support" or "support2" (edge
+# loops beside hard edges, subd_width apart, no creases); the cage is
+# subd_cage times coarser than tolerance_mm.
+# subd_edges = "crease"
+# subd_width = 0.2
+# subd_cage = 2.0
+
+# planes = "balanced"        # off, light, balanced, quads, ordered
+# uvs = "metric"             # metric (1 unit = 100 mm), packed, off
+# jobs = 0                   # meshing processes; 0 = cores - 1
+# reserve_gb = 2.0           # memory the size check keeps free

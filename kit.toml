@@ -1,0 +1,74 @@
+# STEP import: reads .step/.stp assemblies with qk_cad's pipeline
+# (text analysis and dedup, OpenCascade meshing, optional SubD cage) and
+# hands Operandi a USD stage. docs/KITS.md explains every field;
+# README.md here explains the settings.
+
+[kit]
+id = "step_import"
+name = "STEP Import"
+version = "1.0.0"
+api_version = 2
+licence = "GPL-3.0-or-later"
+authors = ["Leonard Billeke"]
+description = "Reads STEP assemblies: repeated parts as instances, optional Catmull-Clark cage with creases."
+homepage = "https://github.com/operandi3d/operandi/tree/main/examples/kits/step_import"
+
+[[importer]]
+label = "STEP files"
+extensions = ["step", "stp"]
+output = "usda"
+timeout_seconds = 3600
+
+# build-kit.sh puts this machine's helper (and its Python) there; a kit
+# zip carries only its own platform's.
+[importer.helper]
+macos-aarch64 = "bin/macos-aarch64/step-helper"
+macos-x86_64 = "bin/macos-x86_64/step-helper"
+linux-x86_64 = "bin/linux-x86_64/step-helper"
+windows-x86_64 = "bin/windows-x86_64/step-helper.cmd"
+
+# The Import dialog (docs/KITS.md, "Import options"). Values in Operandi's
+# units: metres, radians. Defaults are qk_cad's; settings.toml holds the
+# rest of the settings.
+[[importer.option]]
+key = "content"
+label = "Content"
+kind = "choice"
+choices = ["Geometry", "Structure Only"]
+default = 0
+hint = "Structure Only reads the assembly tree, names, placements and repeated parts without meshing: each part comes in as its bounding box, in seconds."
+
+[[importer.option]]
+key = "tolerance"
+label = "Tolerance"
+kind = "distance"
+default = 0.00005
+hint = "How far the mesh may stray from the CAD surface. Smaller is finer and slower."
+
+[[importer.option]]
+key = "angle"
+label = "Angle"
+kind = "angle"
+default = 0.2007128639793479
+hint = "The largest angle between neighbouring normals; small roundings get more polygons."
+
+[[importer.option]]
+key = "subd"
+label = "SubD"
+kind = "check"
+default = false
+hint = "A Catmull-Clark cage whose limit surface lies on the CAD surface, creased on its hard edges. Slower than polygons."
+
+[[importer.option]]
+key = "dedup"
+label = "Instances"
+kind = "check"
+default = true
+hint = "Repeated parts become one mesh with Mesh Instances. Off: every part gets its own copy."
+
+[[importer.option]]
+key = "dedup_tolerance"
+label = "Repeat Tolerance"
+kind = "distance"
+default = 0.00005
+hint = "Two parts count as the same when they differ by at most this much after moving and turning."

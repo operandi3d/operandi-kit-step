@@ -1,0 +1,94 @@
+# STEP import kit
+
+Adds `.step` and `.stp` to **File > Import**. A helper program reads the
+file with the pipeline of qk_cad 1.66.6 (a Modo kit by Leonard Billeke, brought
+in by its author; see `helper/qk_cad/README.md`) and hands Operandi a USD
+stage (`.usda`):
+
+1. **Analyse** (`step0`): the STEP text is parsed without a CAD kernel:
+   assembly tree, placements, and parts that repeat (dedup), also in
+   "exploded" files without real STEP instances.
+2. **Prototypes**: one small STEP file per unique part.
+3. **Load** (`step1`): each part is read with OpenCascade and zeroed on its
+   frame, so its pivot sits where the part does.
+4. **Mesh** (`step2`): lod0 with a chord tolerance and an angle limit,
+   welded, with structured grids on round faces. With `subd = true` the
+   mesh is a Catmull-Clark cage whose limit surface lies on the CAD
+   surface, with creases on the hard edges.
+5. **USD**: the assembly hierarchy with its names; parts that occur once
+   are meshes at their place, repeated parts instanceable references to
+   one prototype, which Operandi brings in as Mesh Instances. Millimetres,
+   Z up (Operandi converts both). STEP colours become materials.
+
+The helper is Python 3.13 with cadquery-ocp (OpenCascade 7.9), numpy and
+scipy, all bundled in the kit; nothing needs installing.
+
+## Build and install
+
+```bash
+scripts/package-kit.sh examples/kits/step_import
+```
+
+runs `build-kit.sh` (downloads the pinned CPython and wheels the first
+time, about 150 MB) and writes
+`development/kits/step_import-1.0.0-<os>-<arch>.zip`. In Operandi:
+`operandi.kit.install path:{<zip>}`, then `operandi.kit.enable id:step_import`.
+
+macOS arm64 is built and tested. Linux x86_64 and Windows x86_64 are
+prepared in `build-kit.sh` and `kit.toml` but not tried yet. The helper
+isn't signed: a zip from the internet needs signing and notarizing on
+macOS (docs/KITS.md, "Packaging").
+
+## Import options
+
+File > Import asks these first (`[[importer.option]]` in `kit.toml`,
+kit API 2); Operandi remembers the last values per user and hands them to
+the helper in `OPERANDI_KIT_OPTIONS` (metres and radians):
+
+| Option | Default | |
+|---|---|---|
+| Content | Geometry | Structure Only: hierarchy, names, placements and instances, each part its bounding box, no meshing |
+| Tolerance | 0.05 mm | chord deviation of the mesh |
+| Angle | 11.5° | largest angle between neighbouring normals |
+| SubD | off | Catmull-Clark cage with creases instead of polygons |
+| Instances | on | repeated parts as Mesh Instances; off: a copy each |
+| Repeat Tolerance | 0.05 mm | how far two parts may differ and still be one |
+
+The helper prints `progress:` lines per stage (reading and dedup, one
+file per part, meshing part by part, writing USD), so the import window
+shows a bar and Cancel works.
+
+## Settings
+
+`settings.toml` in the installed kit folder (`operandi.kit.openFolder`),
+read at every import, holds the rarer settings (polygon kind, pivot
+frame, SubD edge style, UVs, processes). Every line is optional; without
+the file qk_cad's defaults apply. The import options win over the same
+keys there. Installing a new version with `replace:true` replaces the
+folder, settings included; the options Operandi remembers stay.
+
+## Notes the import shows
+
+`note: 6 parts, 3 unique (5 placed as instances)` and the seconds each
+stage took (parse, dedup, split, load, mesh, subd, usd). Parts that fail
+to mesh are named and left out; the rest still comes in.
+
+## Tests
+
+```bash
+cd examples/kits/step_import
+bin/macos-aarch64/python/bin/python3 -I -m unittest discover -s helper/tests
+```
+
+The tests make their own STEP files with OpenCascade
+(`helper/tests/fixtures.py`). End to end through Operandi:
+`cargo test --locked -p operandi-usd --features usd -- step_kit --ignored`.
+
+## Licences
+
+The kit's own code (helper and the qk_cad excerpt) is Copyright (C) 2026
+Leonard Billeke, GPL-3.0-or-later.
+`build-kit.sh` copies the licence texts of the bundled runtime into
+`licenses/<os>-<arch>/`: CPython (PSF-2.0), cadquery-ocp (Apache-2.0)
+with OpenCascade (LGPL-2.1 with the OCCT exception), VTK (BSD-3-Clause),
+numpy and scipy (BSD-3-Clause). See docs/DEPENDENCIES.md.
