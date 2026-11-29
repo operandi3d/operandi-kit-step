@@ -1,6 +1,6 @@
-# STEP import kit
+# STEP import kit for Operandi
 
-Adds `.step` and `.stp` to **File > Import**. A helper program reads the
+An [Operandi](https://github.com/operandi3d/operandi) kit (kit API 2). Adds `.step` and `.stp` to **File > Import**. A helper program reads the
 file with the pipeline of qk_cad 1.66.6 (a Modo kit by Leonard Billeke, brought
 in by its author; see `helper/qk_cad/README.md`) and hands Operandi a USD
 stage (`.usda`):
@@ -26,18 +26,34 @@ scipy, all bundled in the kit; nothing needs installing.
 ## Build and install
 
 ```bash
-scripts/package-kit.sh examples/kits/step_import
+./package.sh
 ```
 
 runs `build-kit.sh` (downloads the pinned CPython and wheels the first
-time, about 150 MB) and writes
-`development/kits/step_import-1.0.0-<os>-<arch>.zip`. In Operandi:
-`operandi.kit.install path:{<zip>}`, then `operandi.kit.enable id:step_import`.
+time, about 150 MB) and writes `dist/step_import-1.0.0-<os>-<arch>.zip`
+(about 165 MB). No Operandi checkout is needed; Operandi's
+`scripts/package-kit.sh <this folder>` packs it the same way. In
+Operandi: `operandi.kit.install path:{<zip>}`, then
+`operandi.kit.enable id:step_import`; a newer version installs over an
+older one with `replace:true` added.
+
+GitHub Actions (`.github/workflows/build.yml`) builds macOS arm64 on
+every push, runs the helper tests and keeps the zip as an artefact.
 
 macOS arm64 is built and tested. Linux x86_64 and Windows x86_64 are
 prepared in `build-kit.sh` and `kit.toml` but not tried yet. The helper
 isn't signed: a zip from the internet needs signing and notarizing on
-macOS (docs/KITS.md, "Packaging").
+macOS (Operandi's docs/KITS.md, "Packaging").
+
+## Choosing parts
+
+`structure = true` in `kit.toml`: after the options, Operandi runs
+`step-helper structure <file> <out.json>` (the assembly tree from the
+text pass and the repeated-part search, no meshing; about a second for a
+12 MB file) and shows it in its Import Structure panel. The parts left
+checked come back as the option `include`; the others aren't meshed, and
+assemblies left empty stay out (Operandi's docs/KITS.md, "Choosing
+parts").
 
 ## Import options
 
@@ -76,13 +92,14 @@ to mesh are named and left out; the rest still comes in.
 ## Tests
 
 ```bash
-cd examples/kits/step_import
+./build-kit.sh
 bin/macos-aarch64/python/bin/python3 -I -m unittest discover -s helper/tests
 ```
 
 The tests make their own STEP files with OpenCascade
-(`helper/tests/fixtures.py`). End to end through Operandi:
-`cargo test --locked -p operandi-usd --features usd -- step_kit --ignored`.
+(`helper/tests/fixtures.py`). End to end through Operandi, from an
+Operandi checkout: `OPERANDI_STEP_KIT=<this folder> cargo test --locked
+-p operandi-usd --features usd -- step_kit --ignored`.
 
 ## Licences
 
@@ -91,4 +108,5 @@ Leonard Billeke, GPL-3.0-or-later.
 `build-kit.sh` copies the licence texts of the bundled runtime into
 `licenses/<os>-<arch>/`: CPython (PSF-2.0), cadquery-ocp (Apache-2.0)
 with OpenCascade (LGPL-2.1 with the OCCT exception), VTK (BSD-3-Clause),
-numpy and scipy (BSD-3-Clause). See docs/DEPENDENCIES.md.
+numpy and scipy (BSD-3-Clause). See [DEPENDENCIES.md](DEPENDENCIES.md);
+the full GPL text is in [LICENSE](LICENSE).

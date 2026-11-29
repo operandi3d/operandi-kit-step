@@ -11,7 +11,7 @@ api_version = 2
 licence = "GPL-3.0-or-later"
 authors = ["Leonard Billeke"]
 description = "Reads STEP assemblies: repeated parts as instances, optional Catmull-Clark cage with creases."
-homepage = "https://github.com/operandi3d/operandi/tree/main/examples/kits/step_import"
+homepage = "https://github.com/operandi3d/operandi-kit-step"
 
 [[importer]]
 label = "STEP files"

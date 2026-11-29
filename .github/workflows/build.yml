@@ -1,0 +1,36 @@
+# Builds the kit on macOS arm64, runs the helper's tests with the bundled
+# Python, and keeps the zip as a build artefact. No signing: the helper
+# isn't signed or notarized yet (see README, "Build").
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  macos-arm64:
+    runs-on: macos-14
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache the downloaded runtime
+        uses: actions/cache@v4
+        with:
+          path: bin/macos-aarch64
+          key: runtime-macos-aarch64-${{ hashFiles('build-kit.sh', 'tools/prune_runtime.py') }}
+      - name: Build the runtime
+        run: ./build-kit.sh
+      - name: Helper tests
+        run: bin/macos-aarch64/python/bin/python3 -I -m unittest discover -s helper/tests
+      - name: Pack the kit
+        run: ./package.sh dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: step_import-macos-aarch64
+          path: dist/*.zip
+          if-no-files-found: error

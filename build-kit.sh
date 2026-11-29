@@ -3,7 +3,7 @@
 # expects it: bin/<os>-<arch>/ holds a relocatable CPython
 # (python-build-standalone), cadquery-ocp (OpenCascade), numpy and scipy,
 # and the step-helper launcher that runs helper/operandi_step.py with it.
-# scripts/package-kit.sh runs this first. It also copies the licence
+# package.sh runs this first. It also copies the licence
 # texts of everything bundled into licenses/<os>-<arch>/.
 #
 # Downloads (pinned, checked): the CPython archive from GitHub and the
@@ -16,7 +16,7 @@ set -eu
 cd "$(dirname "$0")"
 KIT="$PWD"
 
-# The pinned versions. Keep them in step with docs/DEPENDENCIES.md.
+# The pinned versions. Keep them in step with DEPENDENCIES.md.
 PBS_TAG="${STEP_KIT_PBS_TAG:-20261110}"
 PY_VERSION="${STEP_KIT_PY_VERSION:-3.13.18}"
 OCP_VERSION=7.9.3.1.1
