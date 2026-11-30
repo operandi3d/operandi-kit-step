@@ -30,7 +30,7 @@ scipy, all bundled in the kit; nothing needs installing.
 ```
 
 runs `build-kit.sh` (downloads the pinned CPython and wheels the first
-time, about 150 MB) and writes `dist/step_import-1.0.0-<os>-<arch>.zip`
+time, about 150 MB) and writes `dist/step_import-1.2.0-<os>-<arch>.zip`
 (about 165 MB). No Operandi checkout is needed; Operandi's
 `scripts/package-kit.sh <this folder>` packs it the same way. In
 Operandi: `operandi.kit.install path:{<zip>}`, then
@@ -47,7 +47,8 @@ macOS (Operandi's docs/KITS.md, "Packaging").
 
 ## Choosing parts
 
-`structure = true` in `kit.toml`: after the options, Operandi runs
+`structure = true` and `structure_option = "content"` in `kit.toml`:
+with Content set to Structure, after the options Operandi runs
 `step-helper structure <file> <out.json>` (the assembly tree from the
 text pass and the repeated-part search, no meshing; about a second for a
 12 MB file) and shows it in its Import Structure panel. The parts left
@@ -63,12 +64,17 @@ the helper in `OPERANDI_KIT_OPTIONS` (metres and radians):
 
 | Option | Default | |
 |---|---|---|
-| Content | Geometry | Structure Only: hierarchy, names, placements and instances, each part its bounding box, no meshing |
+| Content | Geometry | Geometry imports the whole file; Structure shows the Import Structure panel first to pick parts |
+| Polygons | Triangles | Triangles, Quads or N-Gons (SubD: `subd = true` in settings.toml) |
 | Tolerance | 0.05 mm | chord deviation of the mesh |
 | Angle | 11.5° | largest angle between neighbouring normals |
-| SubD | off | Catmull-Clark cage with creases instead of polygons |
 | Instances | on | repeated parts as Mesh Instances; off: a copy each |
 | Repeat Tolerance | 0.05 mm | how far two parts may differ and still be one |
+| Up Axis | Z (CAD) | the file's up axis; Y keeps the file's Y up |
+| Pivot | Assembly | each unique part's pivot: Assembly, CAD or Principal Axes |
+| Split Solids | off | one part per solid of a multi-body product |
+| UVs | Metric | Metric (1 unit = 100 mm), Packed or Off |
+| Flat Faces | Balanced | with Quads: Off, Light, Balanced, Quads, Ordered |
 
 The helper prints `progress:` lines per stage (reading and dedup, one
 file per part, meshing part by part, writing USD), so the import window
