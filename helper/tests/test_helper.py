@@ -198,9 +198,8 @@ class Options(Case):
         return operandi_step.apply_options(operandi_step.DEFAULTS, str(path))
 
     def test_dialog_options_win_and_come_in_operandis_units(self):
-        s = self.options({"content": 1, "tolerance": 0.0002, "angle": 0.5,
+        s = self.options({"tolerance": 0.0002, "angle": 0.5,
                           "subd": True, "dedup": False, "dedup_tolerance": 0.0001})
-        self.assertTrue(s["structure_only"])
         self.assertAlmostEqual(s["tolerance_mm"], 0.2)
         self.assertAlmostEqual(s["angle_deg"], 28.6478897565, places=6)
         self.assertTrue(s["subd"])
@@ -208,23 +207,19 @@ class Options(Case):
         self.assertAlmostEqual(s["dedup_tolerance"], 0.1)
 
     def test_polygons_up_axis_and_mesh_details_come_from_the_dialog(self):
-        s = self.options({"polys": 1, "up_axis": 1, "subd_edges": 2, "planes": 4,
-                          "uvs": 2, "proto_frame": 1, "split_solids": True,
-                          "subd_width": 0.0005, "subd_cage": 3.0})
+        s = self.options({"polys": 1, "up_axis": 1, "planes": 4,
+                          "uvs": 2, "proto_frame": 1, "split_solids": True})
         self.assertEqual((s["polys"], s["subd"]), ("quads", False))
         self.assertEqual(operandi_step.polys_of(s), "quads")
-        self.assertEqual((s["up_axis"], s["subd_edges"], s["planes"], s["uvs"],
-                          s["proto_frame"]), ("Y", "support2", "ordered", "off", "cad"))
+        self.assertEqual((s["up_axis"], s["planes"], s["uvs"], s["proto_frame"]),
+                         ("Y", "ordered", "off", "cad"))
         self.assertTrue(s["split_solids"])
-        self.assertAlmostEqual(s["subd_width"], 0.5)
-        self.assertEqual(s["subd_cage"], 3.0)
-        self.assertEqual(operandi_step.polys_of(self.options({"polys": 3})), "subd")
+        # Content only tells Operandi whether to show the parts first.
+        self.assertFalse(self.options({"content": 1})["structure_only"])
 
     def test_a_choice_out_of_range_is_refused(self):
         with self.assertRaises(operandi_step.HelperError):
-            self.options({"polys": 4})
-        with self.assertRaises(operandi_step.HelperError):
-            self.options({"subd_cage": 0.5})
+            self.options({"polys": 3})
 
     def test_the_kit_toml_defaults_are_qk_cads(self):
         import tomllib

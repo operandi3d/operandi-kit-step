@@ -64,9 +64,8 @@ POLYS = ("triangles", "quads", "ngons", "subd")
 #: The Import dialog's choice lists (kit.toml), by index, as settings
 #: values. Keep them in the order of the `choices` there.
 CHOICES: Dict[str, tuple] = {
-    "polys": POLYS,
+    "polys": ("triangles", "quads", "ngons"),
     "up_axis": ("Z", "Y"),
-    "subd_edges": ("crease", "support", "support2"),
     "planes": ("off", "light", "balanced", "quads", "ordered"),
     "uvs": ("metric", "packed", "off"),
     "proto_frame": ("assembly", "cad", "principal"),
@@ -104,8 +103,12 @@ def load_settings(kit_dir: Optional[str]) -> Dict[str, object]:
             raise HelperError("settings.toml: %s must be a %s, not %r"
                               % (key, want.__name__, value))
         settings[key] = value
+    if settings["polys"] not in POLYS:
+        raise HelperError("settings.toml: polys must be one of %s" % ", ".join(POLYS))
+    if settings["subd_edges"] not in ("crease", "support", "support2"):
+        raise HelperError("settings.toml: subd_edges must be crease, support or support2")
     for key, names in CHOICES.items():
-        if settings[key] not in names:
+        if key != "polys" and settings[key] not in names:
             raise HelperError("settings.toml: %s must be one of %s" % (key, ", ".join(names)))
     for key in ("tolerance_mm", "angle_deg", "dedup_tolerance", "subd_cage"):
         if not float(settings[key]) > 0:
@@ -126,7 +129,10 @@ def apply_options(settings: Dict[str, object], path: Optional[str]) -> Dict[str,
     settings = dict(settings)
     for key, value in options.items():
         if key == "content":
-            settings["structure_only"] = int(value) == 1
+            # Geometry or Structure: Operandi shows the Import Structure
+            # panel for Structure and sends the parts picked as `include`.
+            # The bounding-box import stays a settings.toml setting.
+            pass
         elif key == "tolerance":
             settings["tolerance_mm"] = float(value) * 1000.0
         elif key == "angle":
@@ -138,18 +144,12 @@ def apply_options(settings: Dict[str, object], path: Optional[str]) -> Dict[str,
         elif key == "dedup_tolerance":
             settings["dedup_tolerance"] = float(value) * 1000.0
         elif key == "polys":
-            # One list with SubD last; SubD is its own setting in
-            # settings.toml, so the polygon kind stays as it was there.
-            name = choice(key, value)
-            settings["subd"] = name == "subd"
-            if name != "subd":
-                settings["polys"] = name
+            # The dialog's polygon kinds; SubD is settings.toml's `subd`
+            # (or the option `subd` from a script).
+            settings["polys"] = choice(key, value)
+            settings["subd"] = False
         elif key in CHOICES:
             settings[key] = choice(key, value)
-        elif key == "subd_width":
-            settings["subd_width"] = float(value) * 1000.0
-        elif key == "subd_cage":
-            settings["subd_cage"] = float(value)
         elif key == "split_solids":
             settings["split_solids"] = bool(value)
         elif key == "include":
@@ -163,10 +163,6 @@ def apply_options(settings: Dict[str, object], path: Optional[str]) -> Dict[str,
     for key in ("tolerance_mm", "angle_deg", "dedup_tolerance"):
         if not float(settings[key]) > 0:
             raise HelperError("The %s must be above 0" % key.split("_")[0])
-    if not float(settings["subd_cage"]) >= 1:
-        raise HelperError("The SubD cage factor must be 1 or more")
-    if not float(settings["subd_width"]) > 0:
-        raise HelperError("The support loop width must be above 0")
     return settings
 
 

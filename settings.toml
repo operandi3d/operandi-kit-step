@@ -34,6 +34,7 @@
 # subd_width = 0.2
 # subd_cage = 2.0
 
+# structure_only = false     # true: each part as its bounding box, no meshing
 # up_axis = "Z"              # the file's up axis: Z (CAD) or Y
 # planes = "balanced"        # off, light, balanced, quads, ordered
 # uvs = "metric"             # metric (1 unit = 100 mm), packed, off

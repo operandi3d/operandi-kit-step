@@ -6,7 +6,7 @@
 [kit]
 id = "step_import"
 name = "STEP Import"
-version = "1.1.0"
+version = "1.2.0"
 api_version = 2
 licence = "GPL-3.0-or-later"
 authors = ["Leonard Billeke"]
@@ -21,6 +21,8 @@ timeout_seconds = 3600
 # The helper answers `structure`: File > Import shows the assembly in the
 # Import Structure panel to pick parts (docs/KITS.md, "Choosing parts").
 structure = true
+# Only when Content is Structure; Geometry imports straight away.
+structure_option = "content"
 
 # build-kit.sh puts this machine's helper (and its Python) there; a kit
 # zip carries only its own platform's.
@@ -37,17 +39,17 @@ windows-x86_64 = "bin/windows-x86_64/step-helper.cmd"
 key = "content"
 label = "Content"
 kind = "choice"
-choices = ["Geometry", "Structure Only"]
+choices = ["Geometry", "Structure"]
 default = 0
-hint = "Structure Only reads the assembly tree, names, placements and repeated parts without meshing: each part comes in as its bounding box, in seconds."
+hint = "Geometry imports the whole file. Structure first shows the assembly in the Import Structure panel, so you pick the parts to mesh and import."
 
 [[importer.option]]
 key = "polys"
 label = "Polygons"
 kind = "choice"
-choices = ["Triangles", "Quads", "N-Gons", "SubD"]
+choices = ["Triangles", "Quads", "N-Gons"]
 default = 0
-hint = "Triangles, quads where faces allow, or n-gons. SubD: a Catmull-Clark cage whose limit surface lies on the CAD surface, creased on its hard edges (slower)."
+hint = "Triangles, quads where faces allow, or n-gons."
 
 [[importer.option]]
 key = "tolerance"
@@ -115,25 +117,3 @@ kind = "choice"
 choices = ["Off", "Light", "Balanced", "Quads", "Ordered"]
 default = 2
 hint = "With Quads: how hard flat faces are laid out as quad grids. Off keeps the plain mesh; Ordered is the tidiest and slowest."
-
-[[importer.option]]
-key = "subd_edges"
-label = "SubD Edges"
-kind = "choice"
-choices = ["Crease", "Support Loops", "Double Support Loops"]
-default = 0
-hint = "With SubD: hard edges as creases, or as one or two edge loops beside them (no creases)."
-
-[[importer.option]]
-key = "subd_width"
-label = "Support Width"
-kind = "distance"
-default = 0.0002
-hint = "With SubD support loops: how far each loop sits from its hard edge."
-
-[[importer.option]]
-key = "subd_cage"
-label = "Cage Factor"
-kind = "number"
-default = 2.0
-hint = "With SubD: the cage is this many times coarser than the tolerance. 1 or more."
