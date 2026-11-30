@@ -56,9 +56,21 @@ DEFAULTS: Dict[str, object] = {
     "reserve_gb": 2.0,         # memory kept free by step0's guard
     "structure_only": False,   # hierarchy, names, placements, box per part
     "instances": True,         # repeated parts as instances (else copies)
+    "up_axis": "Z",            # the STEP file's up axis: Z (CAD) or Y
 }
 
 POLYS = ("triangles", "quads", "ngons", "subd")
+
+#: The Import dialog's choice lists (kit.toml), by index, as settings
+#: values. Keep them in the order of the `choices` there.
+CHOICES: Dict[str, tuple] = {
+    "polys": POLYS,
+    "up_axis": ("Z", "Y"),
+    "subd_edges": ("crease", "support", "support2"),
+    "planes": ("off", "light", "balanced", "quads", "ordered"),
+    "uvs": ("metric", "packed", "off"),
+    "proto_frame": ("assembly", "cad", "principal"),
+}
 
 
 class HelperError(Exception):
@@ -92,8 +104,9 @@ def load_settings(kit_dir: Optional[str]) -> Dict[str, object]:
             raise HelperError("settings.toml: %s must be a %s, not %r"
                               % (key, want.__name__, value))
         settings[key] = value
-    if settings["polys"] not in POLYS:
-        raise HelperError("settings.toml: polys must be one of %s" % ", ".join(POLYS))
+    for key, names in CHOICES.items():
+        if settings[key] not in names:
+            raise HelperError("settings.toml: %s must be one of %s" % (key, ", ".join(names)))
     for key in ("tolerance_mm", "angle_deg", "dedup_tolerance", "subd_cage"):
         if not float(settings[key]) > 0:
             raise HelperError("settings.toml: %s must be above 0" % key)
@@ -124,6 +137,21 @@ def apply_options(settings: Dict[str, object], path: Optional[str]) -> Dict[str,
             settings["instances"] = bool(value)
         elif key == "dedup_tolerance":
             settings["dedup_tolerance"] = float(value) * 1000.0
+        elif key == "polys":
+            # One list with SubD last; SubD is its own setting in
+            # settings.toml, so the polygon kind stays as it was there.
+            name = choice(key, value)
+            settings["subd"] = name == "subd"
+            if name != "subd":
+                settings["polys"] = name
+        elif key in CHOICES:
+            settings[key] = choice(key, value)
+        elif key == "subd_width":
+            settings["subd_width"] = float(value) * 1000.0
+        elif key == "subd_cage":
+            settings["subd_cage"] = float(value)
+        elif key == "split_solids":
+            settings["split_solids"] = bool(value)
         elif key == "include":
             # The parts picked in the Import dialog's tree, by the ids
             # `structure` gave them; absent means every part.
@@ -135,7 +163,23 @@ def apply_options(settings: Dict[str, object], path: Optional[str]) -> Dict[str,
     for key in ("tolerance_mm", "angle_deg", "dedup_tolerance"):
         if not float(settings[key]) > 0:
             raise HelperError("The %s must be above 0" % key.split("_")[0])
+    if not float(settings["subd_cage"]) >= 1:
+        raise HelperError("The SubD cage factor must be 1 or more")
+    if not float(settings["subd_width"]) > 0:
+        raise HelperError("The support loop width must be above 0")
     return settings
+
+
+def choice(key: str, value) -> str:
+    """The settings value of choice option `key` at index `value`."""
+    names = CHOICES[key]
+    try:
+        index = int(value)
+    except (TypeError, ValueError):
+        index = -1
+    if not 0 <= index < len(names):
+        raise HelperError("Import option %s: no choice %r" % (key, value))
+    return names[index]
 
 
 def progress(fraction: float, stage: str) -> None:
@@ -452,7 +496,8 @@ def run(input_path: str, output_path: str, settings: Dict[str, object]) -> Dict:
             raise HelperError("The STEP file holds no solid geometry")
         written = usda.write_stage(output_path, man, boxes,
                                    root_name=Path(input_path).stem,
-                                   want_instances=bool(settings["instances"]))
+                                   want_instances=bool(settings["instances"]),
+                                   up_axis=str(settings["up_axis"]))
         timings["usd"] = time.perf_counter() - t1
         timings["total"] = time.perf_counter() - t0
         progress(1.0, "Done")
@@ -498,7 +543,8 @@ def run(input_path: str, output_path: str, settings: Dict[str, object]) -> Dict:
     progress(MESH_TO, "Writing USD")
     written = usda.write_stage(output_path, man, good,
                                root_name=Path(input_path).stem,
-                               want_instances=bool(settings["instances"]))
+                               want_instances=bool(settings["instances"]),
+                                   up_axis=str(settings["up_axis"]))
     timings["usd"] = time.perf_counter() - t3
     progress(1.0, "Done")
     timings["total"] = time.perf_counter() - t0

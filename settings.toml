@@ -3,9 +3,9 @@
 # copy in Operandi's Kits folder (operandi.kit.openFolder), then import
 # again; no restart needed.
 #
-# The Import dialog's options (content, tolerance, angle, SubD, instances,
-# repeat tolerance) win over the same settings here: Operandi keeps their
-# last values itself. This file holds the rest.
+# The Import dialog's options win over the same settings here: Operandi
+# keeps their last values itself. This file holds the rest (jobs,
+# reserve_gb) and the defaults for scripts that pass no options.
 
 # Meshing (lod0). Chord deviation in millimetres, and the largest angle
 # between neighbouring normals in degrees (small roundings).
@@ -34,6 +34,7 @@
 # subd_width = 0.2
 # subd_cage = 2.0
 
+# up_axis = "Z"              # the file's up axis: Z (CAD) or Y
 # planes = "balanced"        # off, light, balanced, quads, ordered
 # uvs = "metric"             # metric (1 unit = 100 mm), packed, off
 # jobs = 0                   # meshing processes; 0 = cores - 1

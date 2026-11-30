@@ -207,6 +207,25 @@ class Options(Case):
         self.assertFalse(s["instances"])
         self.assertAlmostEqual(s["dedup_tolerance"], 0.1)
 
+    def test_polygons_up_axis_and_mesh_details_come_from_the_dialog(self):
+        s = self.options({"polys": 1, "up_axis": 1, "subd_edges": 2, "planes": 4,
+                          "uvs": 2, "proto_frame": 1, "split_solids": True,
+                          "subd_width": 0.0005, "subd_cage": 3.0})
+        self.assertEqual((s["polys"], s["subd"]), ("quads", False))
+        self.assertEqual(operandi_step.polys_of(s), "quads")
+        self.assertEqual((s["up_axis"], s["subd_edges"], s["planes"], s["uvs"],
+                          s["proto_frame"]), ("Y", "support2", "ordered", "off", "cad"))
+        self.assertTrue(s["split_solids"])
+        self.assertAlmostEqual(s["subd_width"], 0.5)
+        self.assertEqual(s["subd_cage"], 3.0)
+        self.assertEqual(operandi_step.polys_of(self.options({"polys": 3})), "subd")
+
+    def test_a_choice_out_of_range_is_refused(self):
+        with self.assertRaises(operandi_step.HelperError):
+            self.options({"polys": 4})
+        with self.assertRaises(operandi_step.HelperError):
+            self.options({"subd_cage": 0.5})
+
     def test_the_kit_toml_defaults_are_qk_cads(self):
         import tomllib
         kit = tomllib.loads((HELPER.parent / "kit.toml").read_text(encoding="utf-8"))
@@ -439,6 +458,11 @@ class Assembly(Case):
         names = {p.rsplit("/", 1)[1] for p in prims if not p.startswith("/Prototypes")}
         self.assertTrue({"Rig", "Leg", "Leg_2", "Bracket", "Bracket_2", "Bracket_3",
                          "Post"} <= names, names)
+
+    def test_the_stage_states_the_chosen_up_axis(self):
+        for setting, want in (("", 'upAxis = "Z"'), ('up_axis = "Y"\n', 'upAxis = "Y"')):
+            _result, _prims, out = self.run_import(fixtures.write_assembly(self.dir), setting)
+            self.assertIn(want, out.read_text(encoding="utf-8"), setting)
 
     def test_a_colour_becomes_a_linear_material(self):
         result, prims, out = self.run_import(fixtures.write_assembly(self.dir))
