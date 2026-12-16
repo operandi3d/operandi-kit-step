@@ -6,7 +6,7 @@
 [kit]
 id = "step_import"
 name = "STEP Import"
-version = "1.0.0"
+version = "1.2.0"
 api_version = 2
 licence = "GPL-3.0-or-later"
 authors = ["Leonard Billeke"]
@@ -21,6 +21,8 @@ timeout_seconds = 3600
 # The helper answers `structure`: File > Import shows the assembly in the
 # Import Structure panel to pick parts (docs/KITS.md, "Choosing parts").
 structure = true
+# Only when Content is Structure; Geometry imports straight away.
+structure_option = "content"
 
 # build-kit.sh puts this machine's helper (and its Python) there; a kit
 # zip carries only its own platform's.
@@ -37,9 +39,17 @@ windows-x86_64 = "bin/windows-x86_64/step-helper.cmd"
 key = "content"
 label = "Content"
 kind = "choice"
-choices = ["Geometry", "Structure Only"]
+choices = ["Geometry", "Structure"]
 default = 0
-hint = "Structure Only reads the assembly tree, names, placements and repeated parts without meshing: each part comes in as its bounding box, in seconds."
+hint = "Geometry imports the whole file. Structure first shows the assembly in the Import Structure panel, so you pick the parts to mesh and import."
+
+[[importer.option]]
+key = "polys"
+label = "Polygons"
+kind = "choice"
+choices = ["Triangles", "Quads", "N-Gons"]
+default = 0
+hint = "Triangles, quads where faces allow, or n-gons."
 
 [[importer.option]]
 key = "tolerance"
@@ -56,13 +66,6 @@ default = 0.2007128639793479
 hint = "The largest angle between neighbouring normals; small roundings get more polygons."
 
 [[importer.option]]
-key = "subd"
-label = "SubD"
-kind = "check"
-default = false
-hint = "A Catmull-Clark cage whose limit surface lies on the CAD surface, creased on its hard edges. Slower than polygons."
-
-[[importer.option]]
 key = "dedup"
 label = "Instances"
 kind = "check"
@@ -75,3 +78,42 @@ label = "Repeat Tolerance"
 kind = "distance"
 default = 0.00005
 hint = "Two parts count as the same when they differ by at most this much after moving and turning."
+
+[[importer.option]]
+key = "up_axis"
+label = "Up Axis"
+kind = "choice"
+choices = ["Z (CAD)", "Y"]
+default = 0
+hint = "The file's up axis. Most CAD files are Z up and come in turned so Z points up in Operandi; Y keeps the file's Y up."
+
+[[importer.option]]
+key = "proto_frame"
+label = "Pivot"
+kind = "choice"
+choices = ["Assembly", "CAD", "Principal Axes"]
+default = 0
+hint = "Where each unique part's pivot sits: its most common upright placement in the assembly, as modelled (centred), or on its principal axes."
+
+[[importer.option]]
+key = "split_solids"
+label = "Split Solids"
+kind = "check"
+default = false
+hint = "One part per solid of a multi-body product."
+
+[[importer.option]]
+key = "uvs"
+label = "UVs"
+kind = "choice"
+choices = ["Metric", "Packed", "Off"]
+default = 0
+hint = "Metric: 1 UV unit is 100 mm on every part. Packed: each part's UVs packed into 0-1. Off: no UVs."
+
+[[importer.option]]
+key = "planes"
+label = "Flat Faces"
+kind = "choice"
+choices = ["Off", "Light", "Balanced", "Quads", "Ordered"]
+default = 2
+hint = "With Quads: how hard flat faces are laid out as quad grids. Off keeps the plain mesh; Ordered is the tidiest and slowest."

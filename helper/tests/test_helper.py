@@ -198,14 +198,28 @@ class Options(Case):
         return operandi_step.apply_options(operandi_step.DEFAULTS, str(path))
 
     def test_dialog_options_win_and_come_in_operandis_units(self):
-        s = self.options({"content": 1, "tolerance": 0.0002, "angle": 0.5,
+        s = self.options({"tolerance": 0.0002, "angle": 0.5,
                           "subd": True, "dedup": False, "dedup_tolerance": 0.0001})
-        self.assertTrue(s["structure_only"])
         self.assertAlmostEqual(s["tolerance_mm"], 0.2)
         self.assertAlmostEqual(s["angle_deg"], 28.6478897565, places=6)
         self.assertTrue(s["subd"])
         self.assertFalse(s["instances"])
         self.assertAlmostEqual(s["dedup_tolerance"], 0.1)
+
+    def test_polygons_up_axis_and_mesh_details_come_from_the_dialog(self):
+        s = self.options({"polys": 1, "up_axis": 1, "planes": 4,
+                          "uvs": 2, "proto_frame": 1, "split_solids": True})
+        self.assertEqual((s["polys"], s["subd"]), ("quads", False))
+        self.assertEqual(operandi_step.polys_of(s), "quads")
+        self.assertEqual((s["up_axis"], s["planes"], s["uvs"], s["proto_frame"]),
+                         ("Y", "ordered", "off", "cad"))
+        self.assertTrue(s["split_solids"])
+        # Content only tells Operandi whether to show the parts first.
+        self.assertFalse(self.options({"content": 1})["structure_only"])
+
+    def test_a_choice_out_of_range_is_refused(self):
+        with self.assertRaises(operandi_step.HelperError):
+            self.options({"polys": 3})
 
     def test_the_kit_toml_defaults_are_qk_cads(self):
         import tomllib
@@ -439,6 +453,11 @@ class Assembly(Case):
         names = {p.rsplit("/", 1)[1] for p in prims if not p.startswith("/Prototypes")}
         self.assertTrue({"Rig", "Leg", "Leg_2", "Bracket", "Bracket_2", "Bracket_3",
                          "Post"} <= names, names)
+
+    def test_the_stage_states_the_chosen_up_axis(self):
+        for setting, want in (("", 'upAxis = "Z"'), ('up_axis = "Y"\n', 'upAxis = "Y"')):
+            _result, _prims, out = self.run_import(fixtures.write_assembly(self.dir), setting)
+            self.assertIn(want, out.read_text(encoding="utf-8"), setting)
 
     def test_a_colour_becomes_a_linear_material(self):
         result, prims, out = self.run_import(fixtures.write_assembly(self.dir))

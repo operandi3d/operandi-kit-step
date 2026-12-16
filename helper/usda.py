@@ -189,10 +189,12 @@ def _colour_key(colour) -> Optional[Tuple[float, float, float]]:
 
 
 def write_stage(path: str, manifest, meshes: Dict[int, Dict], root_name: str,
-                want_instances: bool = True) -> Dict:
+                want_instances: bool = True, up_axis: str = "Z") -> Dict:
     """Writes `path`. `manifest` is step0's Manifest, `meshes` the meshed
     prototypes by index (from operandi_step.mesh_prototype). With
     `want_instances` off every placed part gets its own copy of the mesh.
+    `up_axis` is the file's up axis as the stage states it (STEP is
+    usually Z up; Operandi turns the stage so that axis points up).
     Returns counts."""
     protos = {p["index"]: p for p in manifest.prototypes}
     instances = [i for i in manifest.instances
@@ -256,7 +258,7 @@ def write_stage(path: str, manifest, meshes: Dict[int, Dict], root_name: str,
     w.line("(")
     w.line('    defaultPrim = "%s"' % root)
     w.line("    metersPerUnit = 0.001")
-    w.line('    upAxis = "Z"')
+    w.line('    upAxis = "%s"' % ("Y" if up_axis == "Y" else "Z"))
     w.line('    doc = "STEP import (Operandi step_import kit, qk_cad pipeline)"')
     w.line(")")
     w.line()
