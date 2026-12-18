@@ -27,7 +27,7 @@ ZIP="$OUT/$ID-$VERSION-$os-$arch.zip"
 rm -f "$ZIP"
 # The kit's own files: no dot files, no build output, no tests' caches.
 (cd "$KIT" && zip -q -r -X "$ZIP" . \
-    -x '.*' -x '*/.*' -x 'bin/*' -x 'dist/*' -x 'package.sh' -x '*/__pycache__/*')
+    -x '.*' -x '*/.*' -x 'bin/*' -x 'dist/*' -x 'package.sh' -x 'release-notes/*' -x '*/__pycache__/*')
 # bin/ keeps its dot folders: a bundled runtime needs them (Python wheels
 # keep their shared libraries in .dylibs/). Caches and Finder files stay out.
 if [ -d "$KIT/bin" ]; then

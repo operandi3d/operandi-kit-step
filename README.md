@@ -39,6 +39,9 @@ older one with `replace:true` added.
 
 GitHub Actions (`.github/workflows/build.yml`) builds macOS arm64 on
 every push, runs the helper tests and keeps the zip as an artefact.
+Pushing a version tag (`v1.2.0`, matching `kit.toml`) runs
+`.github/workflows/release.yml`: the same build, packed as an `.opkit` and
+published as a GitHub release with the text from `release-notes/<tag>.md`.
 
 macOS arm64 is built and tested. Linux x86_64 and Windows x86_64 are
 prepared in `build-kit.sh` and `kit.toml` but not tried yet. The helper
